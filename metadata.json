@@ -1,0 +1,6 @@
+{
+  "name": "SMS Frota & Despesas",
+  "description": "Sistema de Controle de Frotas e Gestão de Despesas da Secretaria Municipal de Saúde integrado ao E-Ciga e sincronizado em tempo real com planilha Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
