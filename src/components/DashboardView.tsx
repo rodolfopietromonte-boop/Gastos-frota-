@@ -74,11 +74,13 @@ export function DashboardView({
               label: 'Peças (Elem. 30)',
               data: dashboard.evolucao_mensal.map((m) => m.total_pecas),
               backgroundColor: '#0d9488',
+              borderRadius: 4,
             },
             {
               label: 'Serviços (Elem. 39)',
               data: dashboard.evolucao_mensal.map((m) => m.total_servicos),
-              backgroundColor: '#0f2544',
+              backgroundColor: '#334155',
+              borderRadius: 4,
             },
           ],
         },
@@ -108,7 +110,8 @@ export function DashboardView({
             {
               label: 'Total Executado',
               data: topLot.map((l) => l.total_geral),
-              backgroundColor: '#0f766e',
+              backgroundColor: '#0d9488',
+              borderRadius: 4,
             },
           ],
         },
@@ -139,7 +142,7 @@ export function DashboardView({
             {
               label: 'Faturamento',
               data: topForn.map((f) => f.total_geral),
-              backgroundColor: ['#0f2544', '#0d9488', '#2563eb', '#d97706', '#475569', '#dc2626'],
+              backgroundColor: ['#0d9488', '#14b8a6', '#334155', '#0f766e', '#d97706', '#64748b'],
             },
           ],
         },
@@ -170,10 +173,10 @@ export function DashboardView({
       <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-24 bg-white border border-slate-200 rounded-lg animate-pulse" />
+            <div key={i} className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />
           ))}
         </div>
-        <div className="h-72 bg-white border border-slate-200 rounded-lg animate-pulse" />
+        <div className="h-72 bg-white border border-slate-200 rounded-xl animate-pulse" />
       </div>
     );
   }
@@ -203,12 +206,12 @@ export function DashboardView({
     });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-xs font-medium text-slate-500">Total Geral Executado</p>
-          <p className="text-2xl font-bold text-[#0f2544] font-mono-num mt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="bg-white border border-slate-200 border-t-2 border-t-teal-600 rounded-xl p-4 shadow-xs min-w-0">
+          <p className="text-xs font-medium text-slate-500 truncate">Total Geral Executado</p>
+          <p className="text-lg xl:text-xl font-bold text-slate-900 font-mono-num tracking-tight mt-1 whitespace-nowrap">
             {formatBRL(kpis.total_geral)}
           </p>
           <p className="text-xs text-slate-500 mt-1 tabular-nums">
@@ -216,38 +219,38 @@ export function DashboardView({
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-xs font-medium text-slate-500">Peças — Elemento 30</p>
-          <p className="text-2xl font-bold text-teal-700 font-mono-num mt-1">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs min-w-0">
+          <p className="text-xs font-medium text-slate-500 truncate">Peças — Elemento 30</p>
+          <p className="text-lg xl:text-xl font-bold text-teal-700 font-mono-num tracking-tight mt-1 whitespace-nowrap">
             {formatBRL(kpis.total_pecas)}
           </p>
           <p className="text-xs text-slate-500 mt-1 tabular-nums">{pctPecas}% do orçamento filtrado</p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-xs font-medium text-slate-500">Serviços — Elemento 39</p>
-          <p className="text-2xl font-bold text-[#16325b] font-mono-num mt-1">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs min-w-0">
+          <p className="text-xs font-medium text-slate-500 truncate">Serviços — Elemento 39</p>
+          <p className="text-lg xl:text-xl font-bold text-slate-800 font-mono-num tracking-tight mt-1 whitespace-nowrap">
             {formatBRL(kpis.total_servicos)}
           </p>
           <p className="text-xs text-slate-500 mt-1 tabular-nums">{pctServ}% do orçamento filtrado</p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-xs font-medium text-slate-500">Frota Vinculada vs Uso Geral</p>
-          <p className="text-lg font-bold text-slate-900 font-mono-num mt-1">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs min-w-0">
+          <p className="text-xs font-medium text-slate-500 truncate">Frota Vinculada vs Uso Geral</p>
+          <p className="text-lg xl:text-xl font-bold text-slate-900 font-mono-num tracking-tight mt-1 whitespace-nowrap">
             {formatBRL(kpis.total_vinculado_frota)}
           </p>
-          <p className="text-xs text-slate-600 mt-1 tabular-nums">
-            Sem vínculo / Uso Geral:{' '}
+          <p className="text-xs text-slate-600 mt-1 tabular-nums truncate">
+            Sem vínculo:{' '}
             <span className="font-semibold text-amber-700 font-mono-num">
               {formatBRL(kpis.total_uso_geral)}
             </span>
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-xs font-medium text-slate-500">Pendente de Pagamento</p>
-          <p className="text-2xl font-bold text-amber-700 font-mono-num mt-1">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs min-w-0">
+          <p className="text-xs font-medium text-slate-500 truncate">Pendente de Pagamento</p>
+          <p className="text-lg xl:text-xl font-bold text-amber-700 font-mono-num tracking-tight mt-1 whitespace-nowrap">
             {formatBRL(kpis.total_pendente_pagamento)}
           </p>
           <button
@@ -255,7 +258,7 @@ export function DashboardView({
             onClick={onSelectAlertaFilter}
             className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:underline cursor-pointer tabular-nums"
           >
-            <AlertTriangle className="w-3.5 h-3.5" />
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             {kpis.qtd_alertas} lançamentos com alerta
           </button>
         </div>
@@ -263,7 +266,7 @@ export function DashboardView({
 
       {/* Gráficos Interativos */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">
             Evolução Mensal (Peças 30 vs Serviços 39)
           </h3>
@@ -272,14 +275,14 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">Gastos por Setor / Lotação</h3>
           <div className="h-64">
             <canvas ref={lotacaoCanvasRef} />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">Concentração por Fornecedor</h3>
           <div className="h-64">
             <canvas ref={fornecedorCanvasRef} />
@@ -288,44 +291,48 @@ export function DashboardView({
       </div>
 
       {/* Centro de Custo por Dotação + Ranking de Veículos */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-5 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 bg-[#0f2544] text-white flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">Centro de Custo por Dotação (Proj./Ativ.)</h3>
-            <span className="text-xs text-slate-300">Elem. 30 / 39</span>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-6 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Centro de Custo por Dotação (Proj./Ativ.)
+            </h3>
+            <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 text-xs font-medium shrink-0">
+              Elem. 30 / 39
+            </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead className="bg-slate-50/50 text-slate-600 border-b border-slate-200">
                 <tr>
-                  <th className="text-left p-2.5 font-semibold">Dotação</th>
-                  <th className="text-right p-2.5 font-semibold">Peças (30)</th>
-                  <th className="text-right p-2.5 font-semibold">Serviços (39)</th>
-                  <th className="text-right p-2.5 font-semibold">Total</th>
-                  <th className="text-right p-2.5 font-semibold">%</th>
+                  <th className="text-left px-2.5 py-2 font-semibold">Dotação</th>
+                  <th className="text-right px-2 py-2 font-semibold whitespace-nowrap">Peças (30)</th>
+                  <th className="text-right px-2 py-2 font-semibold whitespace-nowrap">Serviços (39)</th>
+                  <th className="text-right px-2 py-2 font-semibold">Total</th>
+                  <th className="text-right px-2.5 py-2 font-semibold">%</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {dashboard.por_dotacao.map((row) => (
                   <tr key={row.projeto_atividade} className="hover:bg-slate-50">
-                    <td className="p-2.5">
-                      <div className="font-semibold text-[#0f2544] font-mono-num">
+                    <td className="px-2.5 py-2">
+                      <div className="font-semibold text-teal-800 font-mono-num">
                         {row.projeto_atividade}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate max-w-[180px]" title={row.descricao}>
+                      <div className="text-[11px] text-slate-500 truncate max-w-[140px]" title={row.descricao}>
                         {row.descricao}
                       </div>
                     </td>
-                    <td className="p-2.5 text-right font-mono-num text-teal-700">
+                    <td className="px-2 py-2 text-right font-mono-num text-teal-700 whitespace-nowrap">
                       {formatBRL(row.total_pecas)}
                     </td>
-                    <td className="p-2.5 text-right font-mono-num text-[#16325b]">
+                    <td className="px-2 py-2 text-right font-mono-num text-slate-700 whitespace-nowrap">
                       {formatBRL(row.total_servicos)}
                     </td>
-                    <td className="p-2.5 text-right font-mono-num font-semibold text-slate-900">
+                    <td className="px-2 py-2 text-right font-mono-num font-semibold text-slate-900 whitespace-nowrap">
                       {formatBRL(row.total_geral)}
                     </td>
-                    <td className="p-2.5 text-right font-mono-num text-slate-700">
+                    <td className="px-2.5 py-2 text-right font-mono-num text-slate-600 whitespace-nowrap">
                       {row.percentual.toFixed(1)}%
                     </td>
                   </tr>
@@ -348,9 +355,9 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="xl:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 bg-[#0f2544] text-white flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">
+        <div className="xl:col-span-6 bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+          <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-slate-900">
               Ranking de Custos por Veículo ({filteredRanking.length})
             </h3>
             <div className="flex items-center gap-2">
@@ -361,15 +368,15 @@ export function DashboardView({
                   value={searchRanking}
                   onChange={(e) => setSearchRanking(e.target.value)}
                   placeholder="Filtrar placa, modelo ou setor..."
-                  className="pl-8 pr-2.5 py-1 rounded bg-white text-slate-900 text-xs w-48 focus:outline-none"
+                  className="pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs w-52 focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
                 />
               </div>
               <div className="relative flex items-center">
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-2 pointer-events-none" />
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
                 <select
                   value={sortRanking}
                   onChange={(e) => setSortRanking(e.target.value as SortKey)}
-                  className="pl-7 pr-2 py-1 rounded bg-white text-slate-900 text-xs focus:outline-none"
+                  className="pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs focus:outline-none focus:border-teal-600"
                 >
                   <option value="total_desc">Maior Total</option>
                   <option value="total_asc">Menor Total</option>
@@ -390,7 +397,7 @@ export function DashboardView({
                   <th className="text-left p-2.5 font-semibold">Lotação</th>
                   <th className="text-right p-2.5 font-semibold">Serviços (39)</th>
                   <th className="text-right p-2.5 font-semibold">Peças (30)</th>
-                  <th className="text-right p-2.5 font-semibold">Total Veículo</th>
+                  <th className="text-right p-2.5 pr-4 font-semibold">Total Veículo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -405,21 +412,21 @@ export function DashboardView({
                     <tr
                       key={v.placa}
                       onClick={() => onSelectPlacaFilter(v.placa)}
-                      className="hover:bg-slate-50 cursor-pointer"
+                      className="hover:bg-teal-50/40 cursor-pointer transition-colors"
                       title="Clique para filtrar lançamentos desta placa"
                     >
-                      <td className="p-2.5 font-semibold text-[#0f2544] font-mono-num whitespace-nowrap">
+                      <td className="p-2.5 font-semibold text-teal-800 font-mono-num whitespace-nowrap">
                         {v.placa}
                       </td>
-                      <td className="p-2.5 text-slate-700">{v.modelo}</td>
+                      <td className="p-2.5 text-slate-800">{v.modelo}</td>
                       <td className="p-2.5 text-slate-600">{v.lotacao}</td>
-                      <td className="p-2.5 text-right font-mono-num text-[#16325b]">
+                      <td className="p-2.5 text-right font-mono-num text-slate-700">
                         {formatBRL(v.total_servicos)}
                       </td>
                       <td className="p-2.5 text-right font-mono-num text-teal-700">
                         {formatBRL(v.total_pecas)}
                       </td>
-                      <td className="p-2.5 text-right font-mono-num font-bold text-slate-900">
+                      <td className="p-2.5 pr-4 text-right font-mono-num font-bold text-slate-900 whitespace-nowrap">
                         {formatBRL(v.total_geral)}
                       </td>
                     </tr>

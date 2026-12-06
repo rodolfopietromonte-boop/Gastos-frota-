@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,7 +6,6 @@ import {
   Edit3,
   Plus,
   Save,
-  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,10 +18,7 @@ interface LancamentosViewProps {
   meta: MetaData;
   veiculos: Veiculo[];
   fornecedores: Fornecedor[];
-  buscaRapida: string;
-  somenteAlertas: boolean;
-  onBuscaChange: (q: string) => void;
-  onSomenteAlertasChange: (v: boolean) => void;
+  openNewSignal?: number;
   onSaved: () => Promise<void>;
   onToast: (msg: string, type?: 'success' | 'error' | 'warn') => void;
 }
@@ -77,19 +73,32 @@ export function LancamentosView({
   meta,
   veiculos,
   fornecedores,
-  buscaRapida,
-  somenteAlertas,
-  onBuscaChange,
-  onSomenteAlertasChange,
+  openNewSignal = 0,
   onSaved,
   onToast,
 }: LancamentosViewProps) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState<FormState>(() => makeEmptyForm(meta, fornecedores));
   const [saving, setSaving] = useState(false);
 
   const placasSugeridas = [
     ...new Set([...veiculos.map((v) => v.placa), ...meta.placas_especiais]),
   ].sort();
+
+  useEffect(() => {
+    if (openNewSignal > 0) {
+      setForm(makeEmptyForm(meta, fornecedores));
+      setDrawerOpen(true);
+    }
+  }, [openNewSignal, meta, fornecedores]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && drawerOpen) setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
 
   const handlePlacaChange = (rawPlaca: string) => {
     const upper = rawPlaca.toUpperCase();
@@ -115,8 +124,9 @@ export function LancamentosView({
     }));
   };
 
-  const resetForm = () => {
+  const openNewDrawer = () => {
     setForm(makeEmptyForm(meta, fornecedores));
+    setDrawerOpen(true);
   };
 
   const populateForm = (item: Lancamento, asDuplicate: boolean) => {
@@ -142,7 +152,7 @@ export function LancamentosView({
         ? `${item.observacoes ? item.observacoes + ' · ' : ''}Duplicado do lançamento #${item.id}`
         : item.observacoes || '',
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setDrawerOpen(true);
     if (asDuplicate) {
       onToast(`Dados copiados do lançamento #${item.id}. Informe a nova placa e salve.`);
     }
@@ -179,7 +189,7 @@ export function LancamentosView({
         await api.createLancamento(payload);
         onToast('Novo lançamento registrado e sincronizado na planilha.');
       }
-      resetForm();
+      setDrawerOpen(false);
       await onSaved();
     } catch (err) {
       onToast((err as Error).message, 'error');
@@ -208,296 +218,38 @@ export function LancamentosView({
     }
   };
 
+  const totalFiltrado = lancamentos.reduce((acc, item) => acc + Number(item.valor || 0), 0);
+
   return (
-    <div className="space-y-6">
-      {/* Formulário Ágil E-Ciga */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4">
-        <div className="flex items-center justify-between gap-4 pb-3 mb-3 border-b border-slate-200">
-          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-teal-700" />
-            {form.id
-              ? `Editando Lançamento #${form.id}`
-              : 'Novo Lançamento de Despesa / Manutenção (E-Ciga)'}
-          </h2>
-          {form.id && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:underline cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-              Cancelar Edição
-            </button>
-          )}
+    <div className="space-y-4">
+      {/* Tabela Full-Width de Lançamentos */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Lançamentos &amp; E-Ciga
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-mono-num font-semibold">
+              {lancamentos.length} registros
+            </span>
+            <span className="text-xs text-slate-500 font-mono-num">
+              Total filtrado: <strong className="text-slate-900">{formatBRL(totalFiltrado)}</strong>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={openNewDrawer}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Novo Lançamento</span>
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
-          <div className="lg:col-span-2">
-            <label className="block font-medium text-slate-600 mb-1">Fornecedor *</label>
-            <select
-              required
-              value={form.fornecedor_id}
-              onChange={(e) => setForm({ ...form, fornecedor_id: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 bg-white"
-            >
-              {fornecedores.map((f) => (
-                <option key={f.id} value={String(f.id)}>
-                  {f.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Tipo de Despesa *</label>
-            <select
-              required
-              value={form.tipo_despesa}
-              onChange={(e) => setForm({ ...form, tipo_despesa: e.target.value as 'Peça' | 'Serviços' })}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 bg-white"
-            >
-              <option value="Peça">Peça [Elemento 30]</option>
-              <option value="Serviços">Serviços [Elemento 39]</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Nº Orçamento</label>
-            <input
-              type="text"
-              value={form.numero_orcamento}
-              onChange={(e) => setForm({ ...form, numero_orcamento: e.target.value })}
-              placeholder="ORC-2026/001 ou NÃO TEM"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Data Inserção E-Ciga</label>
-            <input
-              type="date"
-              value={form.data_eciga}
-              onChange={(e) => setForm({ ...form, data_eciga: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">ID E-Ciga 1 (Orç./OS)</label>
-            <input
-              type="text"
-              value={form.identificador_eciga_1}
-              onChange={(e) => setForm({ ...form, identificador_eciga_1: e.target.value })}
-              placeholder="UUID / Hash E-Ciga"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono-num"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Placa do Veículo *</label>
-            <input
-              type="text"
-              list="placas-lancamento-list"
-              required
-              value={form.placa}
-              onChange={(e) => handlePlacaChange(e.target.value)}
-              placeholder="Ex: QHA-4512 ou USO GERAL"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-semibold font-mono-num uppercase"
-            />
-            <datalist id="placas-lancamento-list">
-              {placasSugeridas.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Setor / Lotação *</label>
-            <select
-              required
-              value={form.lotacao}
-              onChange={(e) => handleLotacaoChange(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 bg-white"
-            >
-              {meta.setores_dotacoes.map((s) => (
-                <option key={s.id} value={s.lotacao}>
-                  {s.lotacao} ({s.projeto_atividade})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Projeto / Atividade</label>
-            <input
-              type="text"
-              value={form.projeto_atividade}
-              onChange={(e) => setForm({ ...form, projeto_atividade: e.target.value })}
-              placeholder="Ex: 2320"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono-num font-semibold"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Valor (R$) *</label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              required
-              value={form.valor}
-              onChange={(e) => setForm({ ...form, valor: e.target.value })}
-              placeholder="0.00"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono-num font-bold text-[#0f2544]"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Nº Empenho</label>
-            <input
-              type="text"
-              value={form.numero_empenho}
-              onChange={(e) => setForm({ ...form, numero_empenho: e.target.value })}
-              placeholder="Ex: 1024/2026"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono-num"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Situação Empenho</label>
-            <select
-              value={form.situacao_empenho}
-              onChange={(e) => setForm({ ...form, situacao_empenho: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 bg-white"
-            >
-              {meta.situacoes_empenho.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Nº Nota Fiscal</label>
-            <input
-              type="text"
-              value={form.numero_nf}
-              onChange={(e) => setForm({ ...form, numero_nf: e.target.value })}
-              placeholder="Ex: NF-004512"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono-num"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">ID E-Ciga 2 (Liq./NF)</label>
-            <input
-              type="text"
-              value={form.identificador_eciga_2}
-              onChange={(e) => setForm({ ...form, identificador_eciga_2: e.target.value })}
-              placeholder="UUID / Hash NF"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono-num"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Data Envio NF</label>
-            <input
-              type="date"
-              value={form.data_envio_nf}
-              onChange={(e) => setForm({ ...form, data_envio_nf: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Status Pagamento</label>
-            <select
-              value={form.status_pagamento}
-              onChange={(e) => setForm({ ...form, status_pagamento: e.target.value as 'Pendente' | 'Pago' })}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 bg-white"
-            >
-              <option value="Pendente">Pendente</option>
-              <option value="Pago">Pago</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-600 mb-1">Data Pagamento</label>
-            <input
-              type="date"
-              value={form.data_pagamento}
-              onChange={(e) => setForm({ ...form, data_pagamento: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 tabular-nums"
-            />
-          </div>
-
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label className="block font-medium text-slate-600 mb-1">
-              Observações / Alertas Administrativos
-            </label>
-            <input
-              type="text"
-              value={form.observacoes}
-              onChange={(e) => setForm({ ...form, observacoes: e.target.value })}
-              placeholder="Ex: Pendente para assinar, Nota arquivada sem motivo, CI 142/2026..."
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5"
-            />
-          </div>
-
-          <div className="sm:col-span-2 lg:col-span-6 flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={resetForm}
-              className="px-4 py-2 rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium whitespace-nowrap cursor-pointer"
-            >
-              Limpar Formulário
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60"
-            >
-              <Save className="w-4 h-4" />
-              {saving ? 'Salvando...' : form.id ? 'Atualizar Lançamento' : 'Salvar e Sincronizar Planilha'}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Grid Estilo Planilha */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="px-4 py-3 bg-[#0f2544] text-white flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <h3 className="text-sm font-semibold">
-              Planilha de Lançamentos &amp; E-Ciga ({lancamentos.length})
-            </h3>
-            <label className="inline-flex items-center gap-2 text-xs text-amber-200 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={somenteAlertas}
-                onChange={(e) => onSomenteAlertasChange(e.target.checked)}
-                className="rounded border-slate-400"
-              />
-              <span>Exibir somente pendências / alertas</span>
-            </label>
-          </div>
-
-          <div className="relative w-full sm:w-80">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={buscaRapida}
-              onChange={(e) => onBuscaChange(e.target.value)}
-              placeholder="Busca rápida: Placa, Orçamento, Empenho, NF, E-Ciga..."
-              className="w-full pl-8 pr-3 py-1.5 rounded bg-white text-slate-900 text-xs focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto max-h-[600px]">
-          <table className="w-full text-[11px] whitespace-nowrap">
-            <thead className="bg-slate-50 text-slate-700 border-b border-slate-200 sticky top-0 z-10">
+        <div className="overflow-x-auto max-h-[calc(100vh-250px)]">
+          <table className="w-full text-xs whitespace-nowrap">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0 z-10">
               <tr>
                 <th className="p-2.5 text-left font-semibold">ID</th>
                 <th className="p-2.5 text-left font-semibold">Situação</th>
@@ -521,7 +273,7 @@ export function LancamentosView({
             <tbody className="divide-y divide-slate-100">
               {lancamentos.length === 0 ? (
                 <tr>
-                  <td colSpan={15} className="p-8 text-center text-slate-500">
+                  <td colSpan={15} className="p-10 text-center text-slate-500">
                     Nenhum lançamento encontrado com os filtros aplicados.
                   </td>
                 </tr>
@@ -532,131 +284,137 @@ export function LancamentosView({
                   return (
                     <tr
                       key={l.id}
-                      className={hasAlert ? 'bg-amber-50/70 hover:bg-amber-50' : 'hover:bg-slate-50'}
+                      className={hasAlert ? 'bg-amber-50/50 hover:bg-amber-50' : 'hover:bg-slate-50/80'}
                     >
-                      <td className="p-2 font-mono-num text-slate-500">#{l.id}</td>
-                      <td className="p-2">
+                      <td className="p-2.5 font-mono-num text-slate-500">#{l.id}</td>
+                      <td className="p-2.5">
                         {hasAlert ? (
                           <span
                             title={alertas.map((a) => a.texto).join(' | ')}
-                            className="inline-flex items-center gap-1 text-rose-700 font-semibold"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[11px]"
                           >
-                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <AlertTriangle className="w-3 h-3" />
                             Alerta
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium text-[11px]">
+                            <CheckCircle2 className="w-3 h-3" />
                             Regular
                           </span>
                         )}
                       </td>
-                      <td className="p-2">
-                        <div className="font-semibold font-mono-num text-[#0f2544]">{l.placa}</div>
+                      <td className="p-2.5">
+                        <div className="font-semibold font-mono-num text-slate-900">{l.placa}</div>
                         {l.sem_vinculo && (
-                          <div className="text-[10px] text-amber-800">Sem vínculo frota</div>
+                          <div className="text-[11px] text-amber-700">Sem vínculo frota</div>
                         )}
                       </td>
-                      <td className="p-2">
+                      <td className="p-2.5">
                         <span className="text-slate-800">{l.lotacao}</span>
                         <span className="text-slate-400"> · </span>
                         <span className="font-mono-num text-slate-600">{l.projeto_atividade || '—'}</span>
                       </td>
-                      <td className="p-2 max-w-[180px] truncate" title={l.fornecedor_nome}>
+                      <td className="p-2.5 max-w-[200px] truncate text-slate-800" title={l.fornecedor_nome}>
                         {l.fornecedor_nome}
                       </td>
-                      <td className="p-2">
+                      <td className="p-2.5">
                         <span
                           className={`font-medium ${
-                            l.tipo_despesa === 'Peça' ? 'text-teal-700' : 'text-[#16325b]'
+                            l.tipo_despesa === 'Peça' ? 'text-teal-700' : 'text-slate-700'
                           }`}
                         >
                           {l.tipo_despesa === 'Peça' ? 'Peça (30)' : 'Serviços (39)'}
                         </span>
                       </td>
-                      <td className="p-2 text-right font-mono-num font-bold text-slate-900">
+                      <td className="p-2.5 text-right font-mono-num font-bold text-slate-900">
                         {formatBRL(l.valor)}
                       </td>
-                      <td className="p-2">
-                        <div className="font-mono-num">{l.numero_orcamento || '—'}</div>
+                      <td className="p-2.5">
+                        <div className="font-mono-num text-slate-800">{l.numero_orcamento || '—'}</div>
                         {l.identificador_eciga_1 && (
-                          <div className="text-[10px] text-slate-400 font-mono-num">
+                          <div className="text-[11px] text-slate-400 font-mono-num">
                             {l.identificador_eciga_1}
                           </div>
                         )}
                       </td>
-                      <td className="p-2 font-mono-num">{formatDateBR(l.data_eciga)}</td>
-                      <td className="p-2">
-                        <div className="font-mono-num">{l.numero_empenho || '—'}</div>
+                      <td className="p-2.5 font-mono-num text-slate-700">{formatDateBR(l.data_eciga)}</td>
+                      <td className="p-2.5">
+                        <div className="font-mono-num text-slate-800">{l.numero_empenho || '—'}</div>
                         <div
-                          className={`text-[10px] font-semibold ${
-                            l.situacao_empenho === 'ESTIMATIVO' ? 'text-amber-700' : 'text-slate-600'
+                          className={`text-[11px] font-semibold ${
+                            l.situacao_empenho === 'ESTIMATIVO' ? 'text-amber-700' : 'text-slate-500'
                           }`}
                         >
                           {l.situacao_empenho}
                         </div>
                       </td>
-                      <td className="p-2">
+                      <td className="p-2.5">
                         <div className="font-mono-num">
-                          {l.numero_nf || <span className="text-rose-700">Sem NF</span>}
+                          {l.numero_nf || <span className="text-rose-600 font-medium">Sem NF</span>}
                         </div>
                         {l.identificador_eciga_2 && (
-                          <div className="text-[10px] text-slate-400 font-mono-num">
+                          <div className="text-[11px] text-slate-400 font-mono-num">
                             {l.identificador_eciga_2}
                           </div>
                         )}
                       </td>
-                      <td className="p-2 font-mono-num">{formatDateBR(l.data_envio_nf)}</td>
-                      <td className="p-2">
+                      <td className="p-2.5 font-mono-num text-slate-700">{formatDateBR(l.data_envio_nf)}</td>
+                      <td className="p-2.5">
                         {l.status_pagamento === 'Pago' ? (
                           <div>
-                            <span className="font-semibold text-emerald-700">Pago</span>
-                            <div className="text-[10px] text-slate-500 font-mono-num">
-                              {formatDateBR(l.data_pagamento)}
-                            </div>
+                            <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px]">
+                              Pago
+                            </span>
+                            {l.data_pagamento && (
+                              <div className="text-[11px] text-slate-500 font-mono-num mt-0.5">
+                                {formatDateBR(l.data_pagamento)}
+                              </div>
+                            )}
                           </div>
                         ) : (
-                          <span className="font-semibold text-amber-700">Pendente</span>
+                          <span className="inline-flex px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold text-[11px]">
+                            Pendente
+                          </span>
                         )}
                       </td>
-                      <td className="p-2 max-w-[240px] truncate text-slate-600" title={l.observacoes}>
+                      <td className="p-2.5 max-w-[240px] truncate text-slate-600" title={l.observacoes}>
                         {l.observacoes || '—'}
                       </td>
-                      <td className="p-2 sticky right-0 bg-white border-l border-slate-200">
+                      <td className="p-2.5 sticky right-0 bg-white border-l border-slate-200">
                         <div className="flex items-center justify-center gap-1">
                           {l.status_pagamento !== 'Pago' && (
                             <button
                               type="button"
                               onClick={() => handleMarcarPago(l.id)}
                               title="Liquidar / Marcar como Pago hoje"
-                              className="p-1.5 rounded hover:bg-emerald-50 text-emerald-700 cursor-pointer"
+                              className="p-1.5 rounded-md hover:bg-emerald-50 text-emerald-700 cursor-pointer"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <CheckCircle2 className="w-4 h-4" />
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => populateForm(l, true)}
                             title="Duplicar lançamento (mesma OS/Empenho para outra placa)"
-                            className="p-1.5 rounded hover:bg-teal-50 text-teal-700 cursor-pointer"
+                            className="p-1.5 rounded-md hover:bg-teal-50 text-teal-700 cursor-pointer"
                           >
-                            <Copy className="w-3.5 h-3.5" />
+                            <Copy className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => populateForm(l, false)}
                             title="Editar lançamento"
-                            className="p-1.5 rounded hover:bg-slate-100 text-slate-700 cursor-pointer"
+                            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-700 cursor-pointer"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleExcluir(l.id)}
                             title="Excluir lançamento"
-                            className="p-1.5 rounded hover:bg-rose-50 text-rose-700 cursor-pointer"
+                            className="p-1.5 rounded-md hover:bg-rose-50 text-rose-700 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -668,6 +426,323 @@ export function LancamentosView({
           </table>
         </div>
       </div>
+
+      {/* Gaveta Lateral (Slide-over) — Formulário em 3 Blocos */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            onClick={() => setDrawerOpen(false)}
+            className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+          />
+          <aside className="relative z-10 w-full max-w-xl bg-white border-l border-slate-200 shadow-2xl flex flex-col h-full">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-teal-600" />
+                  {form.id
+                    ? `Editando Lançamento #${form.id}`
+                    : 'Novo Lançamento de Despesa (E-Ciga)'}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Preencha os dados abaixo. A tabela permanece na mesma posição ao fundo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+                {/* Bloco 1: Veículo, Lotação & Despesa */}
+                <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+                  <div className="flex items-center gap-2 font-semibold text-slate-900">
+                    <span className="w-5 h-5 rounded-full bg-teal-600 text-white inline-flex items-center justify-center text-[11px] font-bold">
+                      1
+                    </span>
+                    Veículo, Lotação &amp; Despesa
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block font-medium text-slate-600 mb-1">Fornecedor *</label>
+                      <select
+                        required
+                        value={form.fornecedor_id}
+                        onChange={(e) => setForm({ ...form, fornecedor_id: e.target.value })}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      >
+                        {fornecedores.map((f) => (
+                          <option key={f.id} value={String(f.id)}>
+                            {f.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Placa do Veículo *</label>
+                      <input
+                        type="text"
+                        list="placas-lancamento-list"
+                        required
+                        value={form.placa}
+                        onChange={(e) => handlePlacaChange(e.target.value)}
+                        placeholder="Ex: QHA-4512 ou USO GERAL"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-semibold font-mono-num uppercase focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                      <datalist id="placas-lancamento-list">
+                        {placasSugeridas.map((p) => (
+                          <option key={p} value={p} />
+                        ))}
+                      </datalist>
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Tipo de Despesa *</label>
+                      <select
+                        required
+                        value={form.tipo_despesa}
+                        onChange={(e) =>
+                          setForm({ ...form, tipo_despesa: e.target.value as 'Peça' | 'Serviços' })
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      >
+                        <option value="Peça">Peça [Elemento 30]</option>
+                        <option value="Serviços">Serviços [Elemento 39]</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Setor / Lotação *</label>
+                      <select
+                        required
+                        value={form.lotacao}
+                        onChange={(e) => handleLotacaoChange(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      >
+                        {meta.setores_dotacoes.map((s) => (
+                          <option key={s.id} value={s.lotacao}>
+                            {s.lotacao} ({s.projeto_atividade})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Projeto / Atividade</label>
+                      <input
+                        type="text"
+                        value={form.projeto_atividade}
+                        onChange={(e) => setForm({ ...form, projeto_atividade: e.target.value })}
+                        placeholder="Ex: 2320"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-mono-num font-semibold focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block font-medium text-slate-600 mb-1">Valor (R$) *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={form.valor}
+                        onChange={(e) => setForm({ ...form, valor: e.target.value })}
+                        placeholder="0.00"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white font-mono-num text-sm font-bold text-teal-800 focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bloco 2: E-Ciga & Empenho */}
+                <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+                  <div className="flex items-center gap-2 font-semibold text-slate-900">
+                    <span className="w-5 h-5 rounded-full bg-teal-600 text-white inline-flex items-center justify-center text-[11px] font-bold">
+                      2
+                    </span>
+                    E-Ciga &amp; Empenho
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Nº Orçamento</label>
+                      <input
+                        type="text"
+                        value={form.numero_orcamento}
+                        onChange={(e) => setForm({ ...form, numero_orcamento: e.target.value })}
+                        placeholder="ORC-2026/001 ou NÃO TEM"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Data Inserção E-Ciga</label>
+                      <input
+                        type="date"
+                        value={form.data_eciga}
+                        onChange={(e) => setForm({ ...form, data_eciga: e.target.value })}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white tabular-nums focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block font-medium text-slate-600 mb-1">ID E-Ciga 1 (Orç./OS)</label>
+                      <input
+                        type="text"
+                        value={form.identificador_eciga_1}
+                        onChange={(e) => setForm({ ...form, identificador_eciga_1: e.target.value })}
+                        placeholder="UUID / Hash E-Ciga"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-mono-num focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Nº Empenho</label>
+                      <input
+                        type="text"
+                        value={form.numero_empenho}
+                        onChange={(e) => setForm({ ...form, numero_empenho: e.target.value })}
+                        placeholder="Ex: 1024/2026"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-mono-num focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Situação Empenho</label>
+                      <select
+                        value={form.situacao_empenho}
+                        onChange={(e) => setForm({ ...form, situacao_empenho: e.target.value })}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      >
+                        {meta.situacoes_empenho.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bloco 3: Nota Fiscal, Liquidação & Observações */}
+                <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+                  <div className="flex items-center gap-2 font-semibold text-slate-900">
+                    <span className="w-5 h-5 rounded-full bg-teal-600 text-white inline-flex items-center justify-center text-[11px] font-bold">
+                      3
+                    </span>
+                    Nota Fiscal, Pagamento &amp; Observações
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Nº Nota Fiscal</label>
+                      <input
+                        type="text"
+                        value={form.numero_nf}
+                        onChange={(e) => setForm({ ...form, numero_nf: e.target.value })}
+                        placeholder="Ex: NF-004512"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-mono-num focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Data Envio NF</label>
+                      <input
+                        type="date"
+                        value={form.data_envio_nf}
+                        onChange={(e) => setForm({ ...form, data_envio_nf: e.target.value })}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white tabular-nums focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block font-medium text-slate-600 mb-1">ID E-Ciga 2 (Liq./NF)</label>
+                      <input
+                        type="text"
+                        value={form.identificador_eciga_2}
+                        onChange={(e) => setForm({ ...form, identificador_eciga_2: e.target.value })}
+                        placeholder="UUID / Hash NF"
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-mono-num focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Status Pagamento</label>
+                      <select
+                        value={form.status_pagamento}
+                        onChange={(e) =>
+                          setForm({ ...form, status_pagamento: e.target.value as 'Pendente' | 'Pago' })
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      >
+                        <option value="Pendente">Pendente</option>
+                        <option value="Pago">Pago</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-slate-600 mb-1">Data Pagamento</label>
+                      <input
+                        type="date"
+                        value={form.data_pagamento}
+                        onChange={(e) => setForm({ ...form, data_pagamento: e.target.value })}
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white tabular-nums focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block font-medium text-slate-600 mb-1">
+                        Observações / Alertas Administrativos
+                      </label>
+                      <input
+                        type="text"
+                        value={form.observacoes}
+                        onChange={(e) => setForm({ ...form, observacoes: e.target.value })}
+                        placeholder="Ex: Pendente para assinar, CI 142/2026..."
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Rodapé Fixo da Gaveta */}
+              <div className="px-5 py-3.5 border-t border-slate-200 bg-white flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setForm(makeEmptyForm(meta, fornecedores))}
+                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Limpar Campos
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {saving ? 'Salvando...' : form.id ? 'Atualizar Lançamento' : 'Salvar e Sincronizar'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
